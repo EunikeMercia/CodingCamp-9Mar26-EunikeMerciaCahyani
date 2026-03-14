@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskList Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-result { margin: 10px 0; padding: 10px; border-radius: 4px; }
+        .pass { background: #d4edda; color: #155724; }
+        .fail { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>TaskList Data Model and Persistence Test</h1>
+    <div id="test-results"></div>
+
+    <script>
+        // Mock localStorage for testing
+        const mockStorage = {};
+        const originalLocalStorage = window.localStorage;
+        
+        // Override localStorage for testing
+        Object.defineProperty(window, 'localStorage', {
+            value: {
+                getItem: (key) => mockStorage[key] || null,
+                setItem: (key, value) => mockStorage[key] = value,
+                removeItem: (key) => delete mockStorage[key],
+                clear: () => Object.keys(mockStorage).forEach(key => delete mockStorage[key])
+            },
+            writable: true
+        });
+
+        // Include the Storage utility from app.js
+        const Storage = {
+            isAvailable() {
+                try {
+                    const testKey = '__storage_test__';
+                    localStorage.setItem(testKey, 'test');
+                    localStorage.removeItem(testKey);
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            },
+
+            get(key) {
+                if (!this.isAvailable()) {
+                    return null;
+                }
+
+                try {
+                    const item = localStorage.getItem(key);
+                    if (item === null) {
+                        return null;
+                    }
+                    return JSON.parse(item);
+                } catch (e) {
+                    console.warn(`Failed to parse localStorage item "${key}":`, e);
+                    return null;
+                }
+            },
+
+            set(key, value) {
+                if (!this.isAvailable()) {
+                    return false;
+                }
+
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                    return true;
+                } catch (e) {
+                    console.warn(`Failed to store localStorage item "${key}":`, e);
+                    return false;
+                }
+            }
+        };
+
+        // Simplified TaskList for testing (without DOM dependencies)
+        const TaskList = {
+            TASKS_KEY: 'pd_tasks',
+            tasks: [],
+
+            addTask(text) {
+                if (!text || !text.trim()) {
+                    return false;
+                }
+
+                const task = {
+                    id: Date.now().toString(), // Use Date.now() for testing
+                    description: text.trim(),
+                    completed: false,
+                    createdAt: Date.now()
+                };
+
+                this.tasks.push(task);
+                this.save();
+                return true;
+            },
+
+            save() {
+                return Storage.set(this.TASKS_KEY, this.tasks);
+            },
+
+            load() {
+                const savedTasks = Storage.get(this.TASKS_KEY);
+                this.tasks = Array.isArray(savedTasks) ? savedTasks : [];
+                return this.tasks;
+            },
+
+            clear() {
+                this.tasks = [];
+                this.save();
+            }
+        };
+
+        // Test functions
+        function runTests() {
+            const results = [];
+
+            // Test 1: Storage availability
+            results.push({
+                name: "Storage.isAvailable() returns true",
+                pass: Storage.isAvailable() === true
+            });
+
+            // Test 2: Task data model structure
+            TaskList.clear();
+            TaskList.addTask("Test task");
+            const task = TaskList.tasks[0];
+            results.push({
+                name: "Task has correct data model structure",
+                pass: task && 
+                      typeof task.id === 'string' &&
+                      typeof task.description === 'string' &&
+                      typeof task.completed === 'boolean' &&
+                      typeof task.createdAt === 'number' &&
+                      task.description === "Test task" &&
+                      task.completed === false
+            });
+
+            // Test 3: Save functionality
+            TaskList.clear();
+            TaskList.addTask("Persistent task");
+            const saveResult = TaskList.save();
+            results.push({
+                name: "TaskList.save() returns true on success",
+                pass: saveResult === true
+            });
+
+            // Test 4: Load functionality
+            TaskList.tasks = []; // Clear in-memory tasks
+            TaskList.load();
+            results.push({
+                name: "TaskList.load() restores saved tasks",
+                pass: TaskList.tasks.length === 1 && TaskList.tasks[0].description === "Persistent task"
+            });
+
+            // Test 5: localStorage key usage
+            const directAccess = JSON.parse(localStorage.getItem('pd_tasks'));
+            results.push({
+                name: "Tasks stored under 'pd_tasks' key",
+                pass: Array.isArray(directAccess) && directAccess.length === 1
+            });
+
+            // Test 6: Empty task validation
+            TaskList.clear();
+            const initialCount = TaskList.tasks.length;
+            TaskList.addTask("");
+            TaskList.addTask("   ");
+            TaskList.addTask(null);
+            results.push({
+                name: "Empty/whitespace tasks are rejected",
+                pass: TaskList.tasks.length === initialCount
+            });
+
+            // Test 7: Text trimming
+            TaskList.clear();
+            TaskList.addTask("  trimmed task  ");
+            results.push({
+                name: "Task descriptions are trimmed",
+                pass: TaskList.tasks[0].description === "trimmed task"
+            });
+
+            return results;
+        }
+
+        // Display results
+        function displayResults(results) {
+            const container = document.getElementById('test-results');
+            results.forEach(result => {
+                const div = document.createElement('div');
+                div.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+                div.textContent = `${result.pass ? '✓' : '✗'} ${result.name}`;
+                container.appendChild(div);
+            });
+
+            const summary = document.createElement('div');
+            const passed = results.filter(r => r.pass).length;
+            const total = results.length;
+            summary.className = `test-result ${passed === total ? 'pass' : 'fail'}`;
+            summary.textContent = `Summary: ${passed}/${total} tests passed`;
+            container.appendChild(summary);
+        }
+
+        // Run tests when page loads
+        window.addEventListener('load', () => {
+            const results = runTests();
+            displayResults(results);
+        });
+    </script>
+</body>
+</html>

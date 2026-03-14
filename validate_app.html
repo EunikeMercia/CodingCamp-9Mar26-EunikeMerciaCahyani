@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Dashboard - Validation</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .validation-panel {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            width: 300px;
+            background: white;
+            border: 2px solid #007bff;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 1000;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .validation-result { 
+            margin: 3px 0; 
+            padding: 4px 8px; 
+            border-radius: 3px; 
+            font-size: 12px;
+        }
+        .pass { background: #d4edda; color: #155724; }
+        .fail { background: #f8d7da; color: #721c24; }
+        .validation-summary {
+            font-weight: bold;
+            margin-top: 10px;
+            padding: 8px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Validation Panel -->
+    <div class="validation-panel">
+        <h3>🔍 Live Validation</h3>
+        <div id="validation-results"></div>
+        <button onclick="runValidation()" style="margin-top: 10px; padding: 5px 10px;">Re-run Tests</button>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="dashboard">
+        <section id="greeting" class="greeting-section">
+            <div id="greeting-time"></div>
+            <div id="greeting-date"></div>
+            <div id="greeting-message"></div>
+        </section>
+
+        <section id="timer" class="timer-section">
+            <div id="timer-display">25:00</div>
+            <div class="timer-controls">
+                <button id="timer-start">Start</button>
+                <button id="timer-stop">Stop</button>
+                <button id="timer-reset">Reset</button>
+            </div>
+            <div id="timer-notification" class="notification hidden"></div>
+        </section>
+
+        <section id="task-list" class="task-list-section">
+            <h2>Tasks</h2>
+            <form id="task-form" class="task-form">
+                <input type="text" id="task-input" placeholder="Add a new task..." required>
+                <button type="submit">Add Task</button>
+            </form>
+            <ul id="tasks" class="tasks"></ul>
+        </section>
+
+        <section id="link-panel" class="link-panel-section">
+            <h2>Quick Links</h2>
+            <form id="link-form" class="link-form">
+                <input type="text" id="link-label" placeholder="Label" required>
+                <input type="url" id="link-url" placeholder="URL" required>
+                <button type="submit">Add Link</button>
+            </form>
+            <div id="links" class="links"></div>
+        </section>
+
+        <div id="storage-warning" class="warning hidden">
+            ⚠️ Local storage is unavailable. Your data will not be saved between sessions.
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        function runValidation() {
+            const results = [];
+            const container = document.getElementById('validation-results');
+            container.innerHTML = '';
+
+            // Test 1: Module availability
+            results.push({ name: "Storage module", pass: typeof Storage !== 'undefined' });
+            results.push({ name: "Greeting module", pass: typeof Greeting !== 'undefined' });
+            results.push({ name: "Timer module", pass: typeof Timer !== 'undefined' });
+            results.push({ name: "TaskList module", pass: typeof TaskList !== 'undefined' });
+            results.push({ name: "LinkPanel module", pass: typeof LinkPanel !== 'undefined' });
+
+            // Test 2: DOM elements
+            results.push({ name: "Greeting elements", pass: document.getElementById('greeting-time') !== null });
+            results.push({ name: "Timer elements", pass: document.getElementById('timer-display') !== null });
+            results.push({ name: "Task elements", pass: document.getElementById('tasks') !== null });
+            results.push({ name: "Link elements", pass: document.getElementById('links') !== null });
+
+            // Test 3: Core functionality
+            try {
+                results.push({ name: "Storage works", pass: Storage.isAvailable() });
+                results.push({ name: "Greeting logic", pass: Greeting.getGreeting(10) === "Good morning" });
+                results.push({ name: "Timer state", pass: Timer.state && typeof Timer.state.remaining === 'number' });
+                
+                // Test TaskList
+                const taskCount = TaskList.tasks.length;
+                TaskList.addTask("Validation test");
+                const newCount = TaskList.tasks.length;
+                results.push({ name: "TaskList add", pass: newCount > taskCount });
+                
+                // Clean up test task
+                if (newCount > taskCount) {
+                    TaskList.deleteTask(TaskList.tasks[TaskList.tasks.length - 1].id);
+                }
+
+                // Test LinkPanel
+                const linkCount = LinkPanel.links.length;
+                LinkPanel.addLink("Test", "https://example.com");
+                const newLinkCount = LinkPanel.links.length;
+                results.push({ name: "LinkPanel add", pass: newLinkCount > linkCount });
+                
+                // Clean up test link
+                if (newLinkCount > linkCount) {
+                    LinkPanel.deleteLink(LinkPanel.links[LinkPanel.links.length - 1].id);
+                }
+            } catch (e) {
+                results.push({ name: "Core functionality", pass: false, error: e.message });
+            }
+
+            // Display results
+            results.forEach(result => {
+                const div = document.createElement('div');
+                div.className = `validation-result ${result.pass ? 'pass' : 'fail'}`;
+                div.textContent = `${result.pass ? '✓' : '✗'} ${result.name}`;
+                if (result.error) {
+                    div.title = result.error;
+                }
+                container.appendChild(div);
+            });
+
+            const passed = results.filter(r => r.pass).length;
+            const total = results.length;
+            const summary = document.createElement('div');
+            summary.className = `validation-summary ${passed === total ? 'pass' : 'fail'}`;
+            summary.textContent = `${passed}/${total} checks passed`;
+            container.appendChild(summary);
+
+            return passed === total;
+        }
+
+        // Run validation after app loads
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const success = runValidation();
+                console.log(success ? '✅ All validation checks passed!' : '❌ Some validation checks failed!');
+            }, 1500);
+        });
+    </script>
+</body>
+</html>

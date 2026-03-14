@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Core Functionality Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-result { margin: 5px 0; padding: 8px; border-radius: 4px; }
+        .pass { background: #d4edda; color: #155724; }
+        .fail { background: #f8d7da; color: #721c24; }
+        .summary { font-weight: bold; margin-top: 15px; font-size: 16px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>Personal Dashboard - Manual Core Functionality Test</h1>
+    <div id="test-results"></div>
+
+    <!-- Hidden DOM elements for testing -->
+    <div style="display: none;">
+        <div id="greeting-time"></div>
+        <div id="greeting-date"></div>
+        <div id="greeting-message"></div>
+        <div id="timer-display">25:00</div>
+        <button id="timer-start">Start</button>
+        <button id="timer-stop">Stop</button>
+        <button id="timer-reset">Reset</button>
+        <div id="timer-notification" class="hidden"></div>
+        <form id="task-form">
+            <input type="text" id="task-input">
+            <button type="submit">Add</button>
+        </form>
+        <ul id="tasks"></ul>
+        <form id="link-form">
+            <input type="text" id="link-label">
+            <input type="url" id="link-url">
+            <button type="submit">Add</button>
+        </form>
+        <div id="links"></div>
+        <div id="storage-warning" class="hidden"></div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        function runManualTests() {
+            const results = [];
+            
+            // Test 1: Check if modules are loaded
+            results.push({
+                section: "Module Loading",
+                name: "Storage module loaded",
+                pass: typeof Storage !== 'undefined'
+            });
+            
+            results.push({
+                section: "Module Loading",
+                name: "Greeting module loaded", 
+                pass: typeof Greeting !== 'undefined'
+            });
+            
+            results.push({
+                section: "Module Loading",
+                name: "Timer module loaded",
+                pass: typeof Timer !== 'undefined'
+            });
+            
+            results.push({
+                section: "Module Loading",
+                name: "TaskList module loaded",
+                pass: typeof TaskList !== 'undefined'
+            });
+            
+            results.push({
+                section: "Module Loading",
+                name: "LinkPanel module loaded",
+                pass: typeof LinkPanel !== 'undefined'
+            });
+
+            // Test 2: Storage functionality
+            try {
+                const storageWorks = Storage.isAvailable();
+                results.push({
+                    section: "Storage",
+                    name: "Storage is available",
+                    pass: storageWorks
+                });
+
+                if (storageWorks) {
+                    Storage.set('test_key', { test: 'value' });
+                    const retrieved = Storage.get('test_key');
+                    results.push({
+                        section: "Storage",
+                        name: "Can save and retrieve data",
+                        pass: retrieved && retrieved.test === 'value'
+                    });
+                }
+            } catch (e) {
+                results.push({
+                    section: "Storage",
+                    name: "Storage functionality",
+                    pass: false,
+                    error: e.message
+                });
+            }
+
+            // Test 3: Greeting functionality
+            try {
+                results.push({
+                    section: "Greeting",
+                    name: "Morning greeting (10 AM)",
+                    pass: Greeting.getGreeting(10) === "Good morning"
+                });
+
+                results.push({
+                    section: "Greeting", 
+                    name: "Afternoon greeting (3 PM)",
+                    pass: Greeting.getGreeting(15) === "Good afternoon"
+                });
+
+                results.push({
+                    section: "Greeting",
+                    name: "Evening greeting (8 PM)",
+                    pass: Greeting.getGreeting(20) === "Good evening"
+                });
+
+                results.push({
+                    section: "Greeting",
+                    name: "Night greeting (2 AM)",
+                    pass: Greeting.getGreeting(2) === "Good night"
+                });
+
+                const testDate = new Date('2024-01-15T10:30:00');
+                results.push({
+                    section: "Greeting",
+                    name: "Time formatting (HH:MM)",
+                    pass: Greeting.formatTime(testDate) === "10:30"
+                });
+
+                const dateStr = Greeting.formatDate(testDate);
+                results.push({
+                    section: "Greeting",
+                    name: "Date formatting includes day and month",
+                    pass: dateStr.includes("Monday") && dateStr.includes("January")
+                });
+            } catch (e) {
+                results.push({
+                    section: "Greeting",
+                    name: "Greeting functionality",
+                    pass: false,
+                    error: e.message
+                });
+            }
+
+            // Test 4: Timer functionality
+            try {
+                Timer.reset();
+                results.push({
+                    section: "Timer",
+                    name: "Timer resets to 25:00 (1500 seconds)",
+                    pass: Timer.state.remaining === 1500 && !Timer.state.running
+                });
+
+                Timer.start();
+                results.push({
+                    section: "Timer",
+                    name: "Timer can start",
+                    pass: Timer.state.running === true
+                });
+
+                Timer.stop();
+                results.push({
+                    section: "Timer",
+                    name: "Timer can stop",
+                    pass: Timer.state.running === false
+                });
+
+                // Test timer display update
+                const displayElement = document.getElementById('timer-display');
+                Timer.render();
+                results.push({
+                    section: "Timer",
+                    name: "Timer display updates correctly",
+                    pass: displayElement.textContent === "25:00"
+                });
+            } catch (e) {
+                results.push({
+                    section: "Timer",
+                    name: "Timer functionality",
+                    pass: false,
+                    error: e.message
+                });
+            }
+
+            // Test 5: TaskList functionality
+            try {
+                // Clear existing tasks
+                TaskList.tasks = [];
+                
+                TaskList.addTask("Test task 1");
+                results.push({
+                    section: "TaskList",
+                    name: "Can add valid task",
+                    pass: TaskList.tasks.length === 1 && TaskList.tasks[0].description === "Test task 1"
+                });
+
+                const initialCount = TaskList.tasks.length;
+                TaskList.addTask(""); // Empty task
+                TaskList.addTask("   "); // Whitespace task
+                results.push({
+                    section: "TaskList",
+                    name: "Rejects empty/whitespace tasks",
+                    pass: TaskList.tasks.length === initialCount
+                });
+
+                const taskId = TaskList.tasks[0].id;
+                const initialCompleted = TaskList.tasks[0].completed;
+                TaskList.toggleTask(taskId);
+                results.push({
+                    section: "TaskList",
+                    name: "Can toggle task completion",
+                    pass: TaskList.tasks[0].completed !== initialCompleted
+                });
+
+                TaskList.editTask(taskId, "Edited task description");
+                results.push({
+                    section: "TaskList",
+                    name: "Can edit task description",
+                    pass: TaskList.tasks[0].description === "Edited task description"
+                });
+
+                TaskList.editTask(taskId, ""); // Empty edit should be discarded
+                results.push({
+                    section: "TaskList",
+                    name: "Empty edit is discarded",
+                    pass: TaskList.tasks[0].description === "Edited task description"
+                });
+
+                TaskList.deleteTask(taskId);
+                results.push({
+                    section: "TaskList",
+                    name: "Can delete task",
+                    pass: TaskList.tasks.length === 0
+                });
+            } catch (e) {
+                results.push({
+                    section: "TaskList",
+                    name: "TaskList functionality",
+                    pass: false,
+                    error: e.message
+                });
+            }
+
+            // Test 6: LinkPanel functionality
+            try {
+                // Clear existing links
+                LinkPanel.links = [];
+                
+                LinkPanel.addLink("Google", "https://google.com");
+                results.push({
+                    section: "LinkPanel",
+                    name: "Can add valid link",
+                    pass: LinkPanel.links.length === 1 && 
+                          LinkPanel.links[0].label === "Google" &&
+                          LinkPanel.links[0].url === "https://google.com"
+                });
+
+                const initialCount = LinkPanel.links.length;
+                LinkPanel.addLink("", "https://example.com"); // Empty label
+                results.push({
+                    section: "LinkPanel",
+                    name: "Rejects link with empty label",
+                    pass: LinkPanel.links.length === initialCount
+                });
+
+                LinkPanel.addLink("Test", ""); // Empty URL
+                results.push({
+                    section: "LinkPanel",
+                    name: "Rejects link with empty URL",
+                    pass: LinkPanel.links.length === initialCount
+                });
+
+                LinkPanel.addLink("Invalid", "not-a-valid-url"); // Invalid URL
+                results.push({
+                    section: "LinkPanel",
+                    name: "Rejects invalid URL",
+                    pass: LinkPanel.links.length === initialCount
+                });
+
+                const linkId = LinkPanel.links[0].id;
+                LinkPanel.deleteLink(linkId);
+                results.push({
+                    section: "LinkPanel",
+                    name: "Can delete link",
+                    pass: LinkPanel.links.length === 0
+                });
+            } catch (e) {
+                results.push({
+                    section: "LinkPanel",
+                    name: "LinkPanel functionality",
+                    pass: false,
+                    error: e.message
+                });
+            }
+
+            // Display results
+            displayResults(results);
+        }
+
+        function displayResults(results) {
+            const container = document.getElementById('test-results');
+            const sections = {};
+
+            // Group by section
+            results.forEach(result => {
+                if (!sections[result.section]) {
+                    sections[result.section] = [];
+                }
+                sections[result.section].push(result);
+            });
+
+            // Display each section
+            Object.keys(sections).forEach(sectionName => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'section';
+                
+                const title = document.createElement('h2');
+                title.textContent = sectionName;
+                sectionDiv.appendChild(title);
+
+                const sectionResults = sections[sectionName];
+                sectionResults.forEach(result => {
+                    const div = document.createElement('div');
+                    div.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+                    div.textContent = `${result.pass ? '✓' : '✗'} ${result.name}`;
+                    if (result.error) {
+                        div.textContent += ` (Error: ${result.error})`;
+                    }
+                    sectionDiv.appendChild(div);
+                });
+
+                const passed = sectionResults.filter(r => r.pass).length;
+                const total = sectionResults.length;
+                const summary = document.createElement('div');
+                summary.className = `test-result summary ${passed === total ? 'pass' : 'fail'}`;
+                summary.textContent = `${sectionName}: ${passed}/${total} passed`;
+                sectionDiv.appendChild(summary);
+
+                container.appendChild(sectionDiv);
+            });
+
+            // Overall summary
+            const totalPassed = results.filter(r => r.pass).length;
+            const totalTests = results.length;
+            const overallSummary = document.createElement('div');
+            overallSummary.className = `test-result summary ${totalPassed === totalTests ? 'pass' : 'fail'}`;
+            overallSummary.style.fontSize = '18px';
+            overallSummary.style.marginTop = '20px';
+            overallSummary.textContent = `OVERALL: ${totalPassed}/${totalTests} tests passed`;
+            container.appendChild(overallSummary);
+
+            // Success/failure message
+            const statusDiv = document.createElement('div');
+            statusDiv.style.marginTop = '20px';
+            statusDiv.style.padding = '15px';
+            statusDiv.style.borderRadius = '4px';
+            statusDiv.style.fontWeight = 'bold';
+            statusDiv.style.fontSize = '16px';
+
+            if (totalPassed === totalTests) {
+                statusDiv.style.background = '#d4edda';
+                statusDiv.style.color = '#155724';
+                statusDiv.textContent = '🎉 All core functionality tests PASSED! The dashboard is working correctly.';
+            } else {
+                statusDiv.style.background = '#f8d7da';
+                statusDiv.style.color = '#721c24';
+                statusDiv.textContent = `❌ ${totalTests - totalPassed} test(s) FAILED. Some core functionality needs attention.`;
+            }
+            container.appendChild(statusDiv);
+        }
+
+        // Run tests after modules are initialized
+        window.addEventListener('load', () => {
+            setTimeout(runManualTests, 1000);
+        });
+    </script>
+</body>
+</html>

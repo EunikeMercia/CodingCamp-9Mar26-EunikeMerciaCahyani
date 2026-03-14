@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Task Creation Test</title>
+</head>
+<body>
+    <div id="tasks"></div>
+    <form id="task-form">
+        <input type="text" id="task-input" placeholder="Add a new task...">
+        <button type="submit">Add Task</button>
+    </form>
+
+    <script>
+        // Minimal test of TaskList functionality
+        const TaskList = {
+            TASKS_KEY: 'pd_tasks',
+            tasks: [],
+
+            addTask(text) {
+                if (!text || !text.trim()) {
+                    return;
+                }
+
+                const task = {
+                    id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+                    description: text.trim(),
+                    completed: false,
+                    createdAt: Date.now()
+                };
+
+                this.tasks.push(task);
+                console.log('Task added:', task);
+                this.renderList();
+            },
+
+            renderList() {
+                const tasksContainer = document.getElementById('tasks');
+                if (!tasksContainer) return;
+
+                tasksContainer.innerHTML = '';
+                this.tasks.forEach(task => {
+                    const li = document.createElement('li');
+                    li.textContent = task.description;
+                    tasksContainer.appendChild(li);
+                });
+                console.log('Rendered tasks:', this.tasks.length);
+            },
+
+            init() {
+                const taskForm = document.getElementById('task-form');
+                if (taskForm) {
+                    taskForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const input = document.getElementById('task-input');
+                        if (input && input.value.trim()) {
+                            this.addTask(input.value.trim());
+                            input.value = '';
+                        } else if (input) {
+                            input.focus();
+                            console.log('Empty input - keeping focus');
+                        }
+                    });
+                }
+                this.renderList();
+            }
+        };
+
+        // Test the functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            TaskList.init();
+            
+            // Automated tests
+            console.log('=== Running automated tests ===');
+            
+            // Test 1: Add valid task
+            TaskList.addTask('Test task 1');
+            console.log('Test 1 - Valid task:', TaskList.tasks.length === 1 ? 'PASS' : 'FAIL');
+            
+            // Test 2: Try to add empty task
+            TaskList.addTask('');
+            console.log('Test 2 - Empty task:', TaskList.tasks.length === 1 ? 'PASS' : 'FAIL');
+            
+            // Test 3: Try to add whitespace-only task
+            TaskList.addTask('   ');
+            console.log('Test 3 - Whitespace task:', TaskList.tasks.length === 1 ? 'PASS' : 'FAIL');
+            
+            // Test 4: Add another valid task
+            TaskList.addTask('Test task 2');
+            console.log('Test 4 - Second valid task:', TaskList.tasks.length === 2 ? 'PASS' : 'FAIL');
+            
+            // Test 5: Check ID generation
+            const hasValidIds = TaskList.tasks.every(task => task.id && typeof task.id === 'string');
+            console.log('Test 5 - ID generation:', hasValidIds ? 'PASS' : 'FAIL');
+            
+            console.log('=== Tests completed ===');
+            console.log('Final task count:', TaskList.tasks.length);
+            console.log('Tasks:', TaskList.tasks);
+        });
+    </script>
+</body>
+</html>

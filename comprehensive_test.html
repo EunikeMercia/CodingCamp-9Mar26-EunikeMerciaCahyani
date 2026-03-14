@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprehensive Core Functionality Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 4px; }
+        .test-result { margin: 5px 0; padding: 8px; border-radius: 4px; }
+        .pass { background: #d4edda; color: #155724; }
+        .fail { background: #f8d7da; color: #721c24; }
+        .summary { font-weight: bold; margin-top: 10px; font-size: 16px; }
+        .component-test { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>Personal Dashboard - Comprehensive Core Functionality Test</h1>
+    <div id="test-results"></div>
+
+    <!-- Include the main app components -->
+    <div style="display: none;">
+        <div id="greeting">
+            <div id="greeting-time"></div>
+            <div id="greeting-date"></div>
+            <div id="greeting-message"></div>
+        </div>
+        <div id="timer">
+            <div id="timer-display">25:00</div>
+            <button id="timer-start">Start</button>
+            <button id="timer-stop">Stop</button>
+            <button id="timer-reset">Reset</button>
+            <div id="timer-notification" class="hidden"></div>
+        </div>
+        <div id="task-list">
+            <form id="task-form">
+                <input type="text" id="task-input" placeholder="Add a new task...">
+                <button type="submit">Add Task</button>
+            </form>
+            <ul id="tasks"></ul>
+        </div>
+        <div id="link-panel">
+            <form id="link-form">
+                <input type="text" id="link-label" placeholder="Label">
+                <input type="url" id="link-url" placeholder="URL">
+                <button type="submit">Add Link</button>
+            </form>
+            <div id="links"></div>
+        </div>
+        <div id="storage-warning" class="hidden"></div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Comprehensive test suite
+        function runComprehensiveTests() {
+            const results = [];
+            const resultsContainer = document.getElementById('test-results');
+
+            // Test 1: Module Availability
+            results.push({
+                section: "Module Availability",
+                name: "Storage module exists",
+                pass: typeof Storage !== 'undefined' && typeof Storage.isAvailable === 'function'
+            });
+
+            results.push({
+                section: "Module Availability", 
+                name: "Greeting module exists",
+                pass: typeof Greeting !== 'undefined' && typeof Greeting.init === 'function'
+            });
+
+            results.push({
+                section: "Module Availability",
+                name: "Timer module exists", 
+                pass: typeof Timer !== 'undefined' && typeof Timer.init === 'function'
+            });
+
+            results.push({
+                section: "Module Availability",
+                name: "TaskList module exists",
+                pass: typeof TaskList !== 'undefined' && typeof TaskList.init === 'function'
+            });
+
+            results.push({
+                section: "Module Availability",
+                name: "LinkPanel module exists",
+                pass: typeof LinkPanel !== 'undefined' && typeof LinkPanel.init === 'function'
+            });
+
+            // Test 2: Storage Functionality
+            results.push({
+                section: "Storage Functionality",
+                name: "Storage is available",
+                pass: Storage.isAvailable()
+            });
+
+            Storage.set('test_key', { test: 'value' });
+            const retrieved = Storage.get('test_key');
+            results.push({
+                section: "Storage Functionality",
+                name: "Storage can save and retrieve data",
+                pass: retrieved && retrieved.test === 'value'
+            });
+
+            // Test 3: Greeting Functionality
+            const testDate = new Date('2024-01-15T10:30:00');
+            results.push({
+                section: "Greeting Functionality",
+                name: "getGreeting returns correct morning greeting",
+                pass: Greeting.getGreeting(10) === "Good morning"
+            });
+
+            results.push({
+                section: "Greeting Functionality", 
+                name: "getGreeting returns correct afternoon greeting",
+                pass: Greeting.getGreeting(15) === "Good afternoon"
+            });
+
+            results.push({
+                section: "Greeting Functionality",
+                name: "formatTime returns correct format",
+                pass: Greeting.formatTime(testDate) === "10:30"
+            });
+
+            results.push({
+                section: "Greeting Functionality",
+                name: "formatDate returns correct format",
+                pass: Greeting.formatDate(testDate).includes("Monday") && 
+                      Greeting.formatDate(testDate).includes("January")
+            });
+
+            // Test 4: Timer Functionality
+            Timer.reset(); // Ensure clean state
+            results.push({
+                section: "Timer Functionality",
+                name: "Timer initializes to 25:00",
+                pass: Timer.state.remaining === 1500 && !Timer.state.running
+            });
+
+            Timer.start();
+            results.push({
+                section: "Timer Functionality",
+                name: "Timer can start",
+                pass: Timer.state.running === true
+            });
+
+            Timer.stop();
+            results.push({
+                section: "Timer Functionality",
+                name: "Timer can stop",
+                pass: Timer.state.running === false
+            });
+
+            Timer.reset();
+            results.push({
+                section: "Timer Functionality",
+                name: "Timer can reset",
+                pass: Timer.state.remaining === 1500 && !Timer.state.running
+            });
+
+            // Test 5: TaskList Functionality
+            TaskList.tasks = []; // Clear tasks
+            TaskList.addTask("Test task");
+            results.push({
+                section: "TaskList Functionality",
+                name: "Can add valid task",
+                pass: TaskList.tasks.length === 1 && TaskList.tasks[0].description === "Test task"
+            });
+
+            TaskList.addTask(""); // Try empty task
+            results.push({
+                section: "TaskList Functionality",
+                name: "Rejects empty tasks",
+                pass: TaskList.tasks.length === 1
+            });
+
+            const taskId = TaskList.tasks[0].id;
+            TaskList.toggleTask(taskId);
+            results.push({
+                section: "TaskList Functionality",
+                name: "Can toggle task completion",
+                pass: TaskList.tasks[0].completed === true
+            });
+
+            TaskList.editTask(taskId, "Edited task");
+            results.push({
+                section: "TaskList Functionality",
+                name: "Can edit task description",
+                pass: TaskList.tasks[0].description === "Edited task"
+            });
+
+            TaskList.deleteTask(taskId);
+            results.push({
+                section: "TaskList Functionality",
+                name: "Can delete task",
+                pass: TaskList.tasks.length === 0
+            });
+
+            // Test 6: LinkPanel Functionality
+            LinkPanel.links = []; // Clear links
+            LinkPanel.addLink("Google", "https://google.com");
+            results.push({
+                section: "LinkPanel Functionality",
+                name: "Can add valid link",
+                pass: LinkPanel.links.length === 1 && 
+                      LinkPanel.links[0].label === "Google" &&
+                      LinkPanel.links[0].url === "https://google.com"
+            });
+
+            LinkPanel.addLink("", "https://example.com"); // Try empty label
+            results.push({
+                section: "LinkPanel Functionality",
+                name: "Rejects links with empty label",
+                pass: LinkPanel.links.length === 1
+            });
+
+            LinkPanel.addLink("Invalid", "not-a-url"); // Try invalid URL
+            results.push({
+                section: "LinkPanel Functionality",
+                name: "Rejects invalid URLs",
+                pass: LinkPanel.links.length === 1
+            });
+
+            const linkId = LinkPanel.links[0].id;
+            LinkPanel.deleteLink(linkId);
+            results.push({
+                section: "LinkPanel Functionality",
+                name: "Can delete link",
+                pass: LinkPanel.links.length === 0
+            });
+
+            // Test 7: DOM Integration
+            const greetingElement = document.getElementById('greeting-time');
+            const timerElement = document.getElementById('timer-display');
+            const tasksElement = document.getElementById('tasks');
+            const linksElement = document.getElementById('links');
+
+            results.push({
+                section: "DOM Integration",
+                name: "All required DOM elements exist",
+                pass: greetingElement && timerElement && tasksElement && linksElement
+            });
+
+            // Display results
+            displayTestResults(results);
+        }
+
+        function displayTestResults(results) {
+            const container = document.getElementById('test-results');
+            const sections = {};
+
+            // Group results by section
+            results.forEach(result => {
+                if (!sections[result.section]) {
+                    sections[result.section] = [];
+                }
+                sections[result.section].push(result);
+            });
+
+            // Display each section
+            Object.keys(sections).forEach(sectionName => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.className = 'test-section';
+                
+                const sectionTitle = document.createElement('h2');
+                sectionTitle.textContent = sectionName;
+                sectionDiv.appendChild(sectionTitle);
+
+                const sectionResults = sections[sectionName];
+                sectionResults.forEach(result => {
+                    const div = document.createElement('div');
+                    div.className = `test-result ${result.pass ? 'pass' : 'fail'}`;
+                    div.textContent = `${result.pass ? '✓' : '✗'} ${result.name}`;
+                    sectionDiv.appendChild(div);
+                });
+
+                const sectionPassed = sectionResults.filter(r => r.pass).length;
+                const sectionTotal = sectionResults.length;
+                const sectionSummary = document.createElement('div');
+                sectionSummary.className = `test-result summary ${sectionPassed === sectionTotal ? 'pass' : 'fail'}`;
+                sectionSummary.textContent = `${sectionName}: ${sectionPassed}/${sectionTotal} tests passed`;
+                sectionDiv.appendChild(sectionSummary);
+
+                container.appendChild(sectionDiv);
+            });
+
+            // Overall summary
+            const overallPassed = results.filter(r => r.pass).length;
+            const overallTotal = results.length;
+            const overallSummary = document.createElement('div');
+            overallSummary.className = `test-result summary ${overallPassed === overallTotal ? 'pass' : 'fail'}`;
+            overallSummary.style.fontSize = '18px';
+            overallSummary.style.marginTop = '20px';
+            overallSummary.textContent = `OVERALL RESULT: ${overallPassed}/${overallTotal} tests passed`;
+            container.appendChild(overallSummary);
+
+            // Report critical issues
+            if (overallPassed < overallTotal) {
+                const issuesDiv = document.createElement('div');
+                issuesDiv.style.marginTop = '20px';
+                issuesDiv.style.padding = '15px';
+                issuesDiv.style.background = '#fff3cd';
+                issuesDiv.style.border = '1px solid #ffeaa7';
+                issuesDiv.style.borderRadius = '4px';
+                
+                const issuesTitle = document.createElement('h3');
+                issuesTitle.textContent = 'Issues Found:';
+                issuesDiv.appendChild(issuesTitle);
+
+                const failedTests = results.filter(r => !r.pass);
+                failedTests.forEach(test => {
+                    const issueP = document.createElement('p');
+                    issueP.textContent = `• ${test.section}: ${test.name}`;
+                    issuesDiv.appendChild(issueP);
+                });
+
+                container.appendChild(issuesDiv);
+            }
+        }
+
+        // Run tests when page loads
+        window.addEventListener('load', () => {
+            // Wait a bit for modules to initialize
+            setTimeout(runComprehensiveTests, 500);
+        });
+    </script>
+</body>
+</html>

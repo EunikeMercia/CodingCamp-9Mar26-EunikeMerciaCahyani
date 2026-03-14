@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Completion and Deletion Test</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <section id="task-list" class="task-list-section">
+            <h2>Tasks - Testing Completion and Deletion</h2>
+            <form id="task-form" class="task-form">
+                <input type="text" id="task-input" placeholder="Add a new task..." required>
+                <button type="submit">Add Task</button>
+            </form>
+            <ul id="tasks" class="tasks"></ul>
+            
+            <div id="test-results" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 4px;">
+                <h3>Test Results:</h3>
+                <div id="test-output"></div>
+            </div>
+        </section>
+
+        <div id="storage-warning" class="warning hidden">
+            ⚠️ Local storage is unavailable. Your data will not be saved between sessions.
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Test script for task completion and deletion
+        document.addEventListener('DOMContentLoaded', function() {
+            const testOutput = document.getElementById('test-output');
+            
+            function log(message) {
+                const p = document.createElement('p');
+                p.textContent = message;
+                testOutput.appendChild(p);
+            }
+            
+            function runTests() {
+                log('Starting task completion and deletion tests...');
+                
+                // Clear any existing tasks
+                TaskList.tasks = [];
+                TaskList.save();
+                TaskList.renderList();
+                
+                // Test 1: Add a task
+                TaskList.addTask('Test task for completion');
+                const taskId = TaskList.tasks[0].id;
+                log(`✓ Added task with ID: ${taskId}`);
+                
+                // Test 2: Toggle task completion
+                const initialCompleted = TaskList.tasks[0].completed;
+                TaskList.toggleTask(taskId);
+                const afterToggle = TaskList.tasks[0].completed;
+                
+                if (initialCompleted !== afterToggle) {
+                    log(`✓ Task completion toggled: ${initialCompleted} → ${afterToggle}`);
+                } else {
+                    log(`✗ Task completion toggle failed`);
+                }
+                
+                // Test 3: Check visual distinction
+                const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+                if (taskElement && afterToggle && taskElement.classList.contains('completed')) {
+                    log('✓ Completed task has "completed" CSS class');
+                } else if (taskElement && !afterToggle && !taskElement.classList.contains('completed')) {
+                    log('✓ Uncompleted task does not have "completed" CSS class');
+                } else {
+                    log('✗ Visual distinction not working correctly');
+                }
+                
+                // Test 4: Toggle back
+                TaskList.toggleTask(taskId);
+                const afterSecondToggle = TaskList.tasks[0].completed;
+                if (afterSecondToggle === initialCompleted) {
+                    log(`✓ Task completion toggled back: ${afterToggle} → ${afterSecondToggle}`);
+                } else {
+                    log(`✗ Task completion second toggle failed`);
+                }
+                
+                // Test 5: Add another task for deletion test
+                TaskList.addTask('Task to be deleted');
+                const deleteTaskId = TaskList.tasks[1].id;
+                const taskCountBefore = TaskList.tasks.length;
+                log(`✓ Added second task for deletion test. Total tasks: ${taskCountBefore}`);
+                
+                // Test 6: Delete task
+                TaskList.deleteTask(deleteTaskId);
+                const taskCountAfter = TaskList.tasks.length;
+                const deletedTaskExists = TaskList.tasks.some(t => t.id === deleteTaskId);
+                
+                if (taskCountAfter === taskCountBefore - 1 && !deletedTaskExists) {
+                    log(`✓ Task deleted successfully. Tasks count: ${taskCountBefore} → ${taskCountAfter}`);
+                } else {
+                    log(`✗ Task deletion failed. Count: ${taskCountBefore} → ${taskCountAfter}, Still exists: ${deletedTaskExists}`);
+                }
+                
+                // Test 7: Verify persistence
+                const savedTasks = Storage.get(TaskList.TASKS_KEY);
+                if (savedTasks && savedTasks.length === TaskList.tasks.length) {
+                    log('✓ Task changes persisted to localStorage');
+                } else {
+                    log('✗ Task changes not persisted correctly');
+                }
+                
+                log('Tests completed!');
+            }
+            
+            // Run tests after a short delay to ensure everything is initialized
+            setTimeout(runTests, 100);
+        });
+    </script>
+</body>
+</html>
