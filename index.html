@@ -9,6 +9,11 @@
 <body>
     <div class="dashboard">
         <section id="greeting" class="greeting-section">
+            <div class="greeting-header">
+                <button id="theme-toggle" class="theme-toggle" aria-label="Toggle between light and dark theme" role="switch" aria-checked="false">
+                    <span class="theme-toggle-icon">🌙</span>
+                </button>
+            </div>
             <div id="greeting-time"></div>
             <div id="greeting-date"></div>
             <div id="greeting-message"></div>
@@ -16,6 +21,15 @@
 
         <section id="timer" class="timer-section">
             <div id="timer-display">25:00</div>
+            <div class="timer-settings">
+                <label for="timer-duration-input" class="timer-duration-label">Duration (minutes):</label>
+                <div class="timer-duration-input-group">
+                    <input type="number" id="timer-duration-input" class="timer-duration-input" 
+                           min="1" max="120" value="25" placeholder="25">
+                    <span class="timer-duration-unit">min</span>
+                </div>
+                <div id="timer-duration-error" class="timer-duration-error hidden"></div>
+            </div>
             <div class="timer-controls">
                 <button id="timer-start">Start</button>
                 <button id="timer-stop">Stop</button>
@@ -26,6 +40,15 @@
 
         <section id="task-list" class="task-list-section">
             <h2>Tasks</h2>
+            <div class="task-sorting">
+                <label for="task-sort-select" class="task-sort-label">Sort by:</label>
+                <select id="task-sort-select" class="task-sort-select">
+                    <option value="creation">Creation Order</option>
+                    <option value="alphabetical">Alphabetical</option>
+                    <option value="completed-first">Completed First</option>
+                    <option value="incomplete-first">Incomplete First</option>
+                </select>
+            </div>
             <form id="task-form" class="task-form">
                 <input type="text" id="task-input" placeholder="Add a new task..." required>
                 <button type="submit">Add Task</button>

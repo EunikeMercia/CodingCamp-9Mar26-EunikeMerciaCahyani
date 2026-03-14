@@ -65,11 +65,17 @@ const Storage = {
 
     /**
      * Show storage warning banner if storage is unavailable
+     * Covers all preference keys including new enhancement features
      */
     showWarningIfUnavailable() {
         if (!this.isAvailable()) {
             const warningElement = document.getElementById('storage-warning');
             if (warningElement) {
+                // Enhanced warning message that covers all preference keys
+                warningElement.innerHTML = `
+                    ⚠️ Local storage is unavailable. Your data will not be saved between sessions.
+                    <br><small>This affects: tasks, links, theme preference, timer duration, and task sorting.</small>
+                `;
                 warningElement.classList.remove('hidden');
             }
         }
@@ -164,17 +170,24 @@ const Greeting = {
 };
 // Timer Module
 const Timer = {
+    // Storage key for timer duration preference
+    DURATION_KEY: 'dashboard-timer-duration',
+
     // Timer state - held in memory only (not persisted)
     state: {
         remaining: 1500, // 25 minutes in seconds
         running: false,
-        intervalId: null
+        intervalId: null,
+        customDuration: 25 // Custom duration in minutes
     },
 
     /**
      * Initialize the timer component
      */
     init() {
+        // Load custom duration from localStorage
+        this.loadDuration();
+
         // Bind button events
         const startBtn = document.getElementById('timer-start');
         const stopBtn = document.getElementById('timer-stop');
@@ -190,8 +203,21 @@ const Timer = {
             resetBtn.addEventListener('click', () => this.reset());
         }
 
+        // Bind timer settings events
+        const durationInput = document.getElementById('timer-duration-input');
+        if (durationInput) {
+            durationInput.addEventListener('input', (e) => this.handleDurationInput(e));
+            durationInput.addEventListener('blur', () => this.applyDuration());
+            durationInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.target.blur();
+                }
+            });
+        }
+
         // Initial render
         this.render();
+        this.renderSettings();
     },
 
     /**
@@ -218,11 +244,11 @@ const Timer = {
     },
 
     /**
-     * Reset the timer to 25:00 and stop counting
+     * Reset the timer to custom duration and stop counting
      */
     reset() {
         this.stop();
-        this.state.remaining = 1500; // 25 minutes
+        this.state.remaining = this.state.customDuration * 60; // Convert minutes to seconds
         this.render();
     },
 
@@ -269,15 +295,120 @@ const Timer = {
                 notificationElement.classList.add('hidden');
             }, 5000);
         }
+    },
+
+    /**
+     * Handle duration input changes with validation
+     * @param {Event} e - Input event
+     */
+    handleDurationInput(e) {
+        const value = parseInt(e.target.value);
+        const errorElement = document.getElementById('timer-duration-error');
+        
+        // Clear previous error
+        if (errorElement) {
+            errorElement.textContent = '';
+            errorElement.classList.add('hidden');
+        }
+
+        // Validate range (1-120 minutes)
+        if (isNaN(value) || value < 1 || value > 120) {
+            if (errorElement) {
+                errorElement.textContent = 'Duration must be between 1 and 120 minutes';
+                errorElement.classList.remove('hidden');
+            }
+            e.target.classList.add('invalid');
+        } else {
+            e.target.classList.remove('invalid');
+        }
+    },
+
+    /**
+     * Apply the duration setting from input
+     */
+    applyDuration() {
+        const durationInput = document.getElementById('timer-duration-input');
+        if (!durationInput) return;
+
+        const value = parseInt(durationInput.value);
+        
+        // Only apply if valid
+        if (!isNaN(value) && value >= 1 && value <= 120) {
+            this.setCustomDuration(value);
+        } else {
+            // Reset to current custom duration if invalid
+            durationInput.value = this.state.customDuration;
+            durationInput.classList.remove('invalid');
+            const errorElement = document.getElementById('timer-duration-error');
+            if (errorElement) {
+                errorElement.classList.add('hidden');
+            }
+        }
+    },
+
+    /**
+     * Set custom timer duration
+     * @param {number} minutes - Duration in minutes (1-120)
+     */
+    setCustomDuration(minutes) {
+        if (minutes >= 1 && minutes <= 120) {
+            this.state.customDuration = minutes;
+            
+            // If timer is not running, update the remaining time
+            if (!this.state.running) {
+                this.state.remaining = minutes * 60;
+                this.render();
+            }
+            
+            this.saveDuration();
+            this.renderSettings();
+        }
+    },
+
+    /**
+     * Render the timer settings UI
+     */
+    renderSettings() {
+        const durationInput = document.getElementById('timer-duration-input');
+        if (durationInput) {
+            durationInput.value = this.state.customDuration;
+        }
+    },
+
+    /**
+     * Save custom duration to localStorage
+     */
+    saveDuration() {
+        Storage.set(this.DURATION_KEY, this.state.customDuration);
+    },
+
+    /**
+     * Load custom duration from localStorage
+     */
+    loadDuration() {
+        const savedDuration = Storage.get(this.DURATION_KEY);
+        if (typeof savedDuration === 'number' && savedDuration >= 1 && savedDuration <= 120) {
+            this.state.customDuration = savedDuration;
+        } else {
+            // Default to 25 minutes if no preference exists (Requirement 2.8)
+            this.state.customDuration = 25;
+        }
+        
+        // Set initial remaining time to custom duration
+        this.state.remaining = this.state.customDuration * 60;
     }
 };
 // TaskList Module
 const TaskList = {
     // Storage key for tasks
     TASKS_KEY: 'pd_tasks',
+    // Storage key for task sort preference
+    SORT_KEY: 'dashboard-task-sort',
 
     // In-memory task array
     tasks: [],
+    // Current sort order
+    currentSort: 'creation',
 
     /**
      * Initialize the task list component
@@ -285,6 +416,8 @@ const TaskList = {
     init() {
         // Load tasks from localStorage
         this.load();
+        // Load sort preference from localStorage
+        this.loadSortPreference();
 
         // Bind form submission event
         const taskForm = document.getElementById('task-form');
@@ -302,8 +435,17 @@ const TaskList = {
             });
         }
 
+        // Bind sort dropdown event
+        const sortSelect = document.getElementById('task-sort-select');
+        if (sortSelect) {
+            sortSelect.addEventListener('change', (e) => {
+                this.setSortOrder(e.target.value);
+            });
+        }
+
         // Initial render
         this.renderList();
+        this.renderSortUI();
     },
 
     /**
@@ -324,7 +466,7 @@ const TaskList = {
 
         this.tasks.push(task);
         this.save();
-        this.renderList();
+        this.renderList(); // This will apply current sort order
     },
 
     /**
@@ -338,7 +480,7 @@ const TaskList = {
             if (text && text.trim()) {
                 task.description = text.trim();
                 this.save();
-                this.renderList();
+                this.renderList(); // This will apply current sort order
             } else {
                 // Discard changes if empty text, just re-render to exit edit mode
                 this.renderList();
@@ -355,7 +497,7 @@ const TaskList = {
         if (task) {
             task.completed = !task.completed;
             this.save();
-            this.renderList();
+            this.renderList(); // This will apply current sort order
         }
     },
 
@@ -366,7 +508,7 @@ const TaskList = {
     deleteTask(id) {
         this.tasks = this.tasks.filter(t => t.id !== id);
         this.save();
-        this.renderList();
+        this.renderList(); // This will apply current sort order
     },
 
     /**
@@ -385,6 +527,91 @@ const TaskList = {
     },
 
     /**
+     * Set the sort order and apply it
+     * @param {string} sortOrder - Sort order ('creation', 'alphabetical', 'completed-first', 'incomplete-first')
+     */
+    setSortOrder(sortOrder) {
+        const validSorts = ['creation', 'alphabetical', 'completed-first', 'incomplete-first'];
+        if (validSorts.includes(sortOrder)) {
+            this.currentSort = sortOrder;
+            this.saveSortPreference();
+            this.renderList();
+        }
+    },
+
+    /**
+     * Get sorted tasks based on current sort order
+     * @returns {Array} Sorted copy of tasks array
+     */
+    getSortedTasks() {
+        const tasksCopy = [...this.tasks];
+        
+        switch (this.currentSort) {
+            case 'alphabetical':
+                return tasksCopy.sort((a, b) => 
+                    a.description.toLowerCase().localeCompare(b.description.toLowerCase())
+                );
+            
+            case 'completed-first':
+                return tasksCopy.sort((a, b) => {
+                    if (a.completed === b.completed) {
+                        // If same completion status, maintain creation order
+                        return a.createdAt - b.createdAt;
+                    }
+                    // Completed tasks first (true > false)
+                    return b.completed - a.completed;
+                });
+            
+            case 'incomplete-first':
+                return tasksCopy.sort((a, b) => {
+                    if (a.completed === b.completed) {
+                        // If same completion status, maintain creation order
+                        return a.createdAt - b.createdAt;
+                    }
+                    // Incomplete tasks first (false < true)
+                    return a.completed - b.completed;
+                });
+            
+            case 'creation':
+            default:
+                // Creation order - sort by createdAt timestamp
+                return tasksCopy.sort((a, b) => a.createdAt - b.createdAt);
+        }
+    },
+
+    /**
+     * Save sort preference to localStorage
+     */
+    saveSortPreference() {
+        Storage.set(this.SORT_KEY, this.currentSort);
+    },
+
+    /**
+     * Load sort preference from localStorage
+     */
+    loadSortPreference() {
+        const savedSort = Storage.get(this.SORT_KEY);
+        const validSorts = ['creation', 'alphabetical', 'completed-first', 'incomplete-first'];
+        
+        if (validSorts.includes(savedSort)) {
+            this.currentSort = savedSort;
+        } else {
+            // Default to creation order if no preference exists (Requirement 3.9)
+            this.currentSort = 'creation';
+        }
+    },
+
+    /**
+     * Render the sort UI to match current sort order
+     */
+    renderSortUI() {
+        const sortSelect = document.getElementById('task-sort-select');
+        if (sortSelect) {
+            sortSelect.value = this.currentSort;
+        }
+    },
+
+    /**
      * Render the task list DOM from current state
      */
     renderList() {
@@ -394,8 +621,11 @@ const TaskList = {
         // Clear existing tasks
         tasksContainer.innerHTML = '';
 
+        // Get sorted tasks based on current sort order
+        const sortedTasks = this.getSortedTasks();
+
         // Render each task
-        this.tasks.forEach(task => {
+        sortedTasks.forEach(task => {
             const li = document.createElement('li');
             li.className = `task ${task.completed ? 'completed' : ''}`;
             li.dataset.taskId = task.id;
@@ -633,24 +863,151 @@ const LinkPanel = {
     }
 };
 
+// Theme Module - Core theme state management and persistence
+const Theme = {
+    // Storage key for theme preference
+    THEME_KEY: 'dashboard-theme',
+
+    // Current theme state
+    currentTheme: 'light',
+
+    /**
+     * Initialize the theme system
+     */
+    init() {
+        this.loadTheme();
+        this.applyTheme();
+    },
+
+    /**
+     * Switch to the specified theme
+     * @param {string} theme - Theme name ('light' or 'dark')
+     */
+    setTheme(theme) {
+        if (theme === 'light' || theme === 'dark') {
+            this.currentTheme = theme;
+            this.applyTheme();
+            this.saveTheme();
+        }
+    },
+
+    /**
+     * Toggle between light and dark themes
+     */
+    toggle() {
+        this.currentTheme = this.currentTheme === 'light' ? 'dark' : 'light';
+        this.applyTheme();
+        this.saveTheme();
+    },
+
+    /**
+     * Get the current theme
+     * @returns {string} Current theme ('light' or 'dark')
+     */
+    getCurrentTheme() {
+        return this.currentTheme;
+    },
+
+    /**
+     * Apply the current theme to the document
+     */
+    applyTheme() {
+        const body = document.body;
+
+        if (this.currentTheme === 'dark') {
+            body.classList.add('dark-theme');
+        } else {
+            body.classList.remove('dark-theme');
+        }
+    },
+
+    /**
+     * Save theme preference to localStorage
+     */
+    saveTheme() {
+        Storage.set(this.THEME_KEY, this.currentTheme);
+    },
+
+    /**
+     * Load theme preference from localStorage
+     */
+    loadTheme() {
+        const savedTheme = Storage.get(this.THEME_KEY);
+        if (savedTheme === 'dark' || savedTheme === 'light') {
+            this.currentTheme = savedTheme;
+        } else {
+            // Default to light theme if no preference exists (Requirement 1.7)
+            this.currentTheme = 'light';
+        }
+    }
+};
+
+// ThemeToggle Module - UI component for theme switching
+const ThemeToggle = {
+    /**
+     * Initialize the theme toggle component
+     */
+    init() {
+        // Bind toggle button event
+        const toggleBtn = document.getElementById('theme-toggle');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => this.toggle());
+        }
+
+        // Update UI to match current theme
+        this.updateUI();
+    },
+
+    /**
+     * Toggle between light and dark themes
+     */
+    toggle() {
+        Theme.toggle();
+        this.updateUI();
+    },
+
+    /**
+     * Update the toggle button UI to reflect current theme
+     */
+    updateUI() {
+        const toggleBtn = document.getElementById('theme-toggle');
+        const toggleIcon = document.querySelector('.theme-toggle-icon');
+        const currentTheme = Theme.getCurrentTheme();
+
+        if (toggleBtn) {
+            toggleBtn.setAttribute('aria-checked', currentTheme === 'dark' ? 'true' : 'false');
+        }
+
+        if (toggleIcon) {
+            toggleIcon.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+        }
+    }
+};
+
 // Initialize the application when DOM is loaded
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize modules in the specified order:
-    // Storage check → Greeting → Timer → TaskList → LinkPanel
+    // Storage check → Theme → ThemeToggle → Greeting → Timer → TaskList → LinkPanel
     
     // 1. Storage check - show warning if storage is unavailable
     Storage.showWarningIfUnavailable();
     
-    // 2. Initialize Greeting component
+    // 2. Initialize Theme module (core theme state management)
+    Theme.init();
+    
+    // 3. Initialize ThemeToggle component (UI component for theme switching)
+    ThemeToggle.init();
+    
+    // 4. Initialize Greeting component
     Greeting.init();
     
-    // 3. Initialize Timer component
+    // 5. Initialize Timer component
     Timer.init();
     
-    // 4. Initialize TaskList component
+    // 6. Initialize TaskList component
     TaskList.init();
     
-    // 5. Initialize LinkPanel component
+    // 7. Initialize LinkPanel component
     LinkPanel.init();
     
     console.log('Personal Dashboard initialized successfully');
